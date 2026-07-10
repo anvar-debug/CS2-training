@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS2 Training Hub</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 20%, #1a1f2b, #0b0d12 70%);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #e8e8e8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 12px 60px;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin: 6px 0 2px;
+  }
+  .subtitle { color: #8b93a5; font-size: 13px; margin-bottom: 20px; text-align: center; max-width: 480px; }
+
+  .tabs {
+    display: flex;
+    background: #14161f;
+    border: 1px solid #262a38;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 22px;
+    gap: 4px;
+  }
+  .tab {
+    padding: 9px 22px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #6b7280;
+    user-select: none;
+    transition: all 0.12s;
+  }
+  .tab.active.aim { background: linear-gradient(180deg, #ff7a3d, #e2551d); color: #fff; }
+  .tab.active.strafe { background: linear-gradient(180deg, #4fb0ff, #2f7cc0); color: #fff; }
+
+  .page { display: none; flex-direction: column; align-items: center; width: 100%; }
+  .page.visible { display: flex; }
+
+  h2.gametitle {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0 0 2px;
+  }
+  .gametitle.aim { background: linear-gradient(90deg, #ff8c42, #ff5e3a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .gametitle.strafe { background: linear-gradient(90deg, #4fb0ff, #378ade); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .gamesub { color: #8b93a5; font-size: 13px; margin-bottom: 18px; text-align: center; max-width: 480px; }
+
+  .hud {
+    display: flex;
+    gap: 28px;
+    background: #14161f;
+    border: 1px solid #262a38;
+    border-radius: 10px;
+    padding: 10px 24px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hud div { display: flex; flex-direction: column; align-items: center; min-width: 60px; }
+  .hud span.label { color: #6b7280; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .hud span.value { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .value.combo, .value.streak { color: #ff8c42; }
+  .value.acc { color: #5dcaa5; }
+
+  /* ---- AIM ARENA ---- */
+  #aimArena {
+    position: relative;
+    width: min(720px, 92vw);
+    height: 440px;
+    background:
+      linear-gradient(#1c202c 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, #1c202c 1px, transparent 1px) 0 0/40px 40px,
+      #0f1118;
+    border: 2px solid #262a38;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: crosshair;
+    box-shadow: 0 0 40px rgba(255,94,58,0.05), inset 0 0 60px rgba(0,0,0,0.4);
+  }
+  .target {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffcf9e, #ff5e3a 55%, #b33a1a 100%);
+    box-shadow: 0 0 14px rgba(255,94,58,0.55), inset 0 0 6px rgba(0,0,0,0.3);
+    animation: pop 0.12s ease-out;
+  }
+  .target::after {
+    content: '';
+    position: absolute;
+    width: 34%; height: 34%;
+    border-radius: 50%;
+    background: #fff3e6;
+    opacity: 0.9;
+    left: 33%; top: 33%;
+  }
+  @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .target.dying { animation: die 0.15s ease-in forwards; }
+  @keyframes die { to { transform: scale(1.6); opacity: 0; } }
+
+  .miss-flash {
+    position: absolute; inset: 0;
+    background: rgba(220,60,60,0.18);
+    opacity: 0; pointer-events: none;
+  }
+  .miss-flash.show { animation: flash 0.25s ease-out; }
+  @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+
+  .settings {
+    display: flex;
+    gap: 18px;
+    margin-top: 16px;
+    font-size: 12px;
+    color: #8b93a5;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .settings label { display: flex; align-items: center; gap: 6px; }
+  select {
+    background: #14161f;
+    color: #e8e8e8;
+    border: 1px solid #262a38;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  /* ---- STRAFE ARENA ---- */
+  #strafeArena {
+    position: relative;
+    width: min(720px, 92vw);
+    height: 200px;
+    background: linear-gradient(#1c202c 1px, transparent 1px) 0 0/40px 40px, #0f1118;
+    border: 2px solid #262a38;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: inset 0 0 60px rgba(0,0,0,0.4);
+  }
+  #strafeTrack { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: #262a38; }
+  #zone {
+    position: absolute;
+    top: 20px; bottom: 20px;
+    width: 56px;
+    background: rgba(79,176,255,0.12);
+    border-left: 2px dashed #4fb0ff;
+    border-right: 2px dashed #4fb0ff;
+    transition: left 0.15s;
+  }
+  #zone.ready { background: rgba(93,202,165,0.22); border-color: #5dcaa5; }
+  #player {
+    position: absolute; top: 50%;
+    width: 30px; height: 30px;
+    margin-top: -15px;
+    border-radius: 7px;
+    background: #378ade;
+    box-shadow: 0 0 10px rgba(55,138,222,0.6);
+    transition: background 0.08s;
+  }
+  #player.stopped { background: #5dcaa5; box-shadow: 0 0 14px rgba(93,202,165,0.7); }
+
+  .feedback {
+    position: absolute; top: 14px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 14px; font-weight: 700;
+    opacity: 0; pointer-events: none;
+  }
+  .feedback.show.good { color: #5dcaa5; animation: pop2 0.5s ease-out; }
+  .feedback.show.bad { color: #f09595; animation: pop2 0.5s ease-out; }
+  @keyframes pop2 {
+    0% { opacity: 0; transform: translate(-50%, 4px); }
+    30% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, -6px); }
+  }
+
+  .keys { display: flex; gap: 10px; margin-top: 20px; }
+  .key {
+    width: 46px; height: 46px;
+    border-radius: 8px;
+    background: #14161f;
+    border: 1px solid #262a38;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px;
+    color: #6b7280;
+    transition: all 0.06s;
+  }
+  .key.space { width: 130px; }
+  .key.active { background: #378ade; color: #fff; border-color: #4fb0ff; transform: translateY(2px); }
+  .hint { color: #6b7280; font-size: 12px; margin-top: 10px; text-align: center; max-width: 500px; }
+
+  /* ---- shared overlay/button ---- */
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(8,9,13,0.88);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px; text-align: center; padding: 20px;
+  }
+  .overlay h2 { margin: 0; font-size: 19px; color: #fff; }
+  .overlay p { margin: 0; color: #9aa1b2; font-size: 12.5px; max-width: 420px; line-height: 1.5; }
+  button {
+    border: none;
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 12px 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.08s;
+  }
+  button:active { transform: scale(0.96); }
+  .btn-aim { background: linear-gradient(180deg, #ff7a3d, #e2551d); box-shadow: 0 4px 14px rgba(226,85,29,0.4); }
+  .btn-strafe { background: linear-gradient(180deg, #4fb0ff, #2f7cc0); box-shadow: 0 4px 14px rgba(55,138,222,0.4); }
+</style>
+</head>
+<body>
+
+<h1>CS2 TRAINING HUB</h1>
+<div class="subtitle">Aim va strafe ko'nikmalaringizni bitta joyda mashq qiling</div>
+
+<div class="tabs">
+  <div class="tab active aim" id="tabAim">AIM</div>
+  <div class="tab strafe" id="tabStrafe">STRAFE</div>
+</div>
+
+<!-- ============ AIM PAGE ============ -->
+<div class="page visible" id="pageAim">
+  <h2 class="gametitle aim">AIM TRAINER</h2>
+  <div class="gamesub">Doiralar tasodifiy joyda chiqadi — imkon qadar tez va aniq bosing.</div>
+
+  <div class="hud">
+    <div><span class="label">Vaqt</span><span class="value" id="aimTime">30</span></div>
+    <div><span class="label">Hit</span><span class="value" id="aimScore">0</span></div>
+    <div><span class="label">Miss</span><span class="value" id="aimMisses">0</span></div>
+    <div><span class="label">Aniqlik</span><span class="value acc" id="aimAcc">0%</span></div>
+    <div><span class="label">Combo</span><span class="value combo" id="aimCombo">0</span></div>
+    <div><span class="label">Rekord</span><span class="value" id="aimBestEl">0</span></div>
+  </div>
+
+  <div id="aimArena">
+    <div class="miss-flash" id="aimMissFlash"></div>
+    <div class="overlay" id="aimOverlay">
+      <h2 id="aimOverlayTitle">Boshlashga tayyormisiz?</h2>
+      <p id="aimOverlayText">30 soniya ichida imkon qadar ko'proq doira bosing.</p>
+      <button class="btn-aim" id="aimStartBtn">Boshlash</button>
+    </div>
+  </div>
+
+  <div class="settings">
+    <label>Nishon o'lchami:
+      <select id="aimSize">
+        <option value="42">Katta</option>
+        <option value="32" selected>O'rtacha</option>
+        <option value="22">Kichik</option>
+      </select>
+    </label>
+    <label>Davomiylik:
+      <select id="aimDur">
+        <option value="15">15s</option>
+        <option value="30" selected>30s</option>
+        <option value="60">60s</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<!-- ============ STRAFE PAGE ============ -->
+<div class="page" id="pageStrafe">
+  <h2 class="gametitle strafe">STRAFE TRAINER</h2>
+  <div class="gamesub">A/D bilan yur, ko'k zonaga yetganda qarama-qarshi tugmani qisqa bos — birdan to'xtaysan (yashil), so'ng Space bilan ot.</div>
+
+  <div class="hud">
+    <div><span class="label">Vaqt</span><span class="value" id="strTime">30</span></div>
+    <div><span class="label">Hit</span><span class="value" id="strScore">0</span></div>
+    <div><span class="label">Miss</span><span class="value" id="strMisses">0</span></div>
+    <div><span class="label">Aniqlik</span><span class="value acc" id="strAcc">0%</span></div>
+    <div><span class="label">Streak</span><span class="value streak" id="strStreak">0</span></div>
+    <div><span class="label">Rekord</span><span class="value" id="strBestEl">0</span></div>
+  </div>
+
+  <div id="strafeArena">
+    <div id="strafeTrack"></div>
+    <div id="zone"></div>
+    <div id="player"></div>
+    <div class="feedback" id="strFeedback"></div>
+    <div class="overlay" id="strOverlay">
+      <h2 id="strOverlayTitle">Tayyor bo'lsang boshla</h2>
+      <p id="strOverlayText">Zonaga yetganda qarama-qarshi tugmani qisqa bosib to'xta, so'ng Space bos.</p>
+      <button class="btn-strafe" id="strStartBtn">Boshlash</button>
+    </div>
+  </div>
+
+  <div class="keys">
+    <div class="key" id="keyA">A</div>
+    <div class="key" id="keyD">D</div>
+    <div class="key space" id="keySpace">SPACE</div>
+  </div>
+  <div class="hint">Mobil qurilmada: pastdagi tugmalarni bosib turing / qo'yib yuboring.</div>
+</div>
+
+<script>
+/* ---------- TAB SWITCHING ---------- */
+const tabAim = document.getElementById('tabAim');
+const tabStrafe = document.getElementById('tabStrafe');
+const pageAim = document.getElementById('pageAim');
+const pageStrafe = document.getElementById('pageStrafe');
+
+tabAim.addEventListener('click', () => {
+  tabAim.classList.add('active'); tabStrafe.classList.remove('active');
+  pageAim.classList.add('visible'); pageStrafe.classList.remove('visible');
+});
+tabStrafe.addEventListener('click', () => {
+  tabStrafe.classList.add('active'); tabAim.classList.remove('active');
+  pageStrafe.classList.add('visible'); pageAim.classList.remove('visible');
+});
+
+function audioBeep(freq, dur, type='sine', vol=0.15) {
+  try {
+    const ctx = audioBeep.ctx || (audioBeep.ctx = new (window.AudioContext||window.webkitAudioContext)());
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(ctx.destination);
+    o.start();
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+
+/* ================= AIM TRAINER ================= */
+(function() {
+  const arena = document.getElementById('aimArena');
+  const overlay = document.getElementById('aimOverlay');
+  const overlayTitle = document.getElementById('aimOverlayTitle');
+  const overlayText = document.getElementById('aimOverlayText');
+  const startBtn = document.getElementById('aimStartBtn');
+  const missFlash = document.getElementById('aimMissFlash');
+  const sizeSelect = document.getElementById('aimSize');
+  const durSelect = document.getElementById('aimDur');
+
+  const timeEl = document.getElementById('aimTime');
+  const scoreEl = document.getElementById('aimScore');
+  const missesEl = document.getElementById('aimMisses');
+  const accEl = document.getElementById('aimAcc');
+  const comboEl = document.getElementById('aimCombo');
+  const bestEl = document.getElementById('aimBestEl');
+
+  let running = false;
+  let score = 0, misses = 0, combo = 0, timeLeft = 30;
+  let targetEl = null;
+  let timerId = null;
+  let best = parseInt(localStorage.getItem('aimBest') || '0');
+  bestEl.textContent = best;
+
+  function spawnTarget() {
+    if (targetEl) targetEl.remove();
+    const size = parseInt(sizeSelect.value);
+    const w = arena.clientWidth, h = arena.clientHeight;
+    const x = Math.random() * (w - size);
+    const y = Math.random() * (h - size);
+    const el = document.createElement('div');
+    el.className = 'target';
+    el.style.width = size + 'px';
+    el.style.height = size + 'px';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.addEventListener('click', hitTarget);
+    arena.appendChild(el);
+    targetEl = el;
+  }
+
+  function hitTarget(e) {
+    e.stopPropagation();
+    if (!running) return;
+    score++; combo++;
+    scoreEl.textContent = score;
+    comboEl.textContent = combo;
+    updateAcc();
+    audioBeep(700 + Math.min(combo,20)*15, 0.08, 'square', 0.12);
+    targetEl.classList.add('dying');
+    targetEl.removeEventListener('click', hitTarget);
+    setTimeout(spawnTarget, 60);
+  }
+
+  function missClick() {
+    if (!running) return;
+    misses++; combo = 0;
+    missesEl.textContent = misses;
+    comboEl.textContent = combo;
+    updateAcc();
+    missFlash.classList.remove('show'); void missFlash.offsetWidth;
+    missFlash.classList.add('show');
+    audioBeep(160, 0.12, 'sawtooth', 0.1);
+  }
+
+  function updateAcc() {
+    const total = score + misses;
+    accEl.textContent = total ? Math.round(score/total*100) + '%' : '0%';
+  }
+
+  arena.addEventListener('click', missClick);
+
+  function tick() {
+    timeLeft--;
+    timeEl.textContent = timeLeft;
+    if (timeLeft <= 0) endGame();
+  }
+
+  function startGame() {
+    score = 0; misses = 0; combo = 0;
+    timeLeft = parseInt(durSelect.value);
+    timeEl.textContent = timeLeft;
+    scoreEl.textContent = 0;
+    missesEl.textContent = 0;
+    comboEl.textContent = 0;
+    accEl.textContent = '0%';
+    overlay.style.display = 'none';
+    running = true;
+    spawnTarget();
+    timerId = setInterval(tick, 1000);
+  }
+
+  function endGame() {
+    running = false;
+    clearInterval(timerId);
+    if (targetEl) { targetEl.remove(); targetEl = null; }
+    if (score > best) {
+      best = score;
+      localStorage.setItem('aimBest', best);
+      bestEl.textContent = best;
+    }
+    overlayTitle.textContent = `Tugadi! ${score} hit, ${accEl.textContent} aniqlik`;
+    overlayText.textContent = 'Yana urinib ko\'ring va rekordingizni yangilang.';
+    startBtn.textContent = "Qayta o'ynash";
+    overlay.style.display = 'flex';
+  }
+
+  startBtn.addEventListener('click', startGame);
+})();
+
+/* ================= STRAFE TRAINER ================= */
+(function() {
+  const arena = document.getElementById('strafeArena');
+  const player = document.getElementById('player');
+  const zone = document.getElementById('zone');
+  const feedback = document.getElementById('strFeedback');
+  const overlay = document.getElementById('strOverlay');
+  const overlayTitle = document.getElementById('strOverlayTitle');
+  const overlayText = document.getElementById('strOverlayText');
+  const startBtn = document.getElementById('strStartBtn');
+
+  const timeEl = document.getElementById('strTime');
+  const scoreEl = document.getElementById('strScore');
+  const missesEl = document.getElementById('strMisses');
+  const accEl = document.getElementById('strAcc');
+  const streakEl = document.getElementById('strStreak');
+  const bestEl = document.getElementById('strBestEl');
+  const keyA = document.getElementById('keyA');
+  const keyD = document.getElementById('keyD');
+  const keySpace = document.getElementById('keySpace');
+
+  const PLAYER_SIZE = 30;
+  const MAX_SPEED = 6.2;
+  const ACCEL = 0.85;
+  const COUNTER_DECEL = 2.4;
+  const STOP_THRESHOLD = 0.5;
+  const GAME_TIME = 30;
+
+  let W = arena.clientWidth;
+  let running = false, score = 0, misses = 0, streak = 0, timeLeft = GAME_TIME;
+  let pos = W/2, vel = 0, targetX = 120;
+  let keys = { a: false, d: false };
+  let best = parseInt(localStorage.getItem('strafeBest') || '0');
+  bestEl.textContent = best;
+  let rafId = null, timerId = null;
+
+  function newTarget() {
+    W = arena.clientWidth;
+    targetX = 50 + Math.random() * (W - 100);
+    zone.style.left = (targetX - 28) + 'px';
+  }
+
+  function render() {
+    player.style.left = (pos - PLAYER_SIZE/2) + 'px';
+    const stopped = Math.abs(vel) < STOP_THRESHOLD;
+    player.classList.toggle('stopped', stopped);
+    zone.classList.toggle('ready', stopped && Math.abs(pos - targetX) < 28);
+  }
+
+  function loop() {
+    const movingRight = vel > STOP_THRESHOLD;
+    const movingLeft = vel < -STOP_THRESHOLD;
+
+    if (keys.d && !keys.a) {
+      // holding D: if currently moving left, this is a counter-strafe -> hard stop, don't reverse in the same frame
+      if (movingLeft) {
+        vel = Math.min(0, vel + COUNTER_DECEL);
+      } else {
+        vel += ACCEL;
+      }
+    } else if (keys.a && !keys.d) {
+      if (movingRight) {
+        vel = Math.max(0, vel - COUNTER_DECEL);
+      } else {
+        vel -= ACCEL;
+      }
+    } else {
+      // no keys (or both) held: stop firmly and quickly, no long sliding
+      if (vel > 0) vel = Math.max(0, vel - COUNTER_DECEL);
+      else if (vel < 0) vel = Math.min(0, vel + COUNTER_DECEL);
+    }
+
+    vel = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, vel));
+    pos += vel;
+    const min = PLAYER_SIZE/2, max = W - PLAYER_SIZE/2;
+    if (pos < min) { pos = min; vel = 0; }
+    if (pos > max) { pos = max; vel = 0; }
+    render();
+    if (running) rafId = requestAnimationFrame(loop);
+  }
+
+  function showFeedback(text, good) {
+    feedback.textContent = text;
+    feedback.className = 'feedback show ' + (good ? 'good' : 'bad');
+    void feedback.offsetWidth;
+    feedback.classList.add('show');
+    setTimeout(() => feedback.classList.remove('show'), 480);
+  }
+
+  function updateAcc() {
+    const total = score + misses;
+    accEl.textContent = total ? Math.round(score/total*100) + '%' : '0%';
+  }
+
+  function shoot() {
+    if (!running) return;
+    const speed = Math.abs(vel);
+    const dist = Math.abs(pos - targetX);
+    const onTarget = dist < 28;
+    const stopped = speed < STOP_THRESHOLD;
+
+    if (onTarget && stopped) {
+      score++; streak++;
+      scoreEl.textContent = score;
+      streakEl.textContent = streak;
+      audioBeep(700 + Math.min(streak,20)*15, 0.08, 'square', 0.12);
+      showFeedback('HIT — aniq counter-strafe!', true);
+      newTarget();
+    } else {
+      misses++; streak = 0;
+      missesEl.textContent = misses;
+      streakEl.textContent = streak;
+      audioBeep(160, 0.12, 'sawtooth', 0.1);
+      showFeedback(!stopped ? 'Hali harakatdasan' : "Zonadan tashqari", false);
+    }
+    updateAcc();
+  }
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'a') { keys.a = true; keyA.classList.add('active'); }
+    if (k === 'd') { keys.d = true; keyD.classList.add('active'); }
+    if (e.code === 'Space') { keySpace.classList.add('active'); e.preventDefault(); shoot(); }
+  });
+  window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'a') { keys.a = false; keyA.classList.remove('active'); }
+    if (k === 'd') { keys.d = false; keyD.classList.remove('active'); }
+    if (e.code === 'Space') keySpace.classList.remove('active');
+  });
+
+  function bindHold(el, on, off) {
+    el.addEventListener('touchstart', e => { e.preventDefault(); on(); }, {passive:false});
+    el.addEventListener('touchend', e => { e.preventDefault(); off(); }, {passive:false});
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  }
+  bindHold(keyA, () => { keys.a = true; keyA.classList.add('active'); }, () => { keys.a = false; keyA.classList.remove('active'); });
+  bindHold(keyD, () => { keys.d = true; keyD.classList.add('active'); }, () => { keys.d = false; keyD.classList.remove('active'); });
+  keySpace.addEventListener('click', shoot);
+
+  function tick() {
+    timeLeft--;
+    timeEl.textContent = timeLeft;
+    if (timeLeft <= 0) endGame();
+  }
+
+  function startGame() {
+    W = arena.clientWidth;
+    score = 0; misses = 0; streak = 0; timeLeft = GAME_TIME;
+    pos = W/2; vel = 0;
+    timeEl.textContent = timeLeft;
+    scoreEl.textContent = 0;
+    missesEl.textContent = 0;
+    streakEl.textContent = 0;
+    accEl.textContent = '0%';
+    newTarget();
+    overlay.style.display = 'none';
+    running = true;
+    rafId = requestAnimationFrame(loop);
+    timerId = setInterval(tick, 1000);
+  }
+
+  function endGame() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    clearInterval(timerId);
+    if (score > best) {
+      best = score;
+      localStorage.setItem('strafeBest', best);
+      bestEl.textContent = best;
+    }
+    overlayTitle.textContent = `Tugadi! ${score} hit, ${accEl.textContent} aniqlik`;
+    overlayText.textContent = "Yana urinib ko'ring va counter-strafe'ni mukammal qiling.";
+    startBtn.textContent = "Qayta o'ynash";
+    overlay.style.display = 'flex';
+  }
+
+  startBtn.addEventListener('click', startGame);
+  render();
+})();
+</script>
+</body>
+</html>
